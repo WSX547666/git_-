@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>卡通贪吃蛇</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{
+            min-height: 100vh;
+            display:flex;
+            flex-direction:column;
+            align-items:center;
+            background: linear-gradient(135deg,#a8e6cf,#80d0c7);
+            font-family: "微软雅黑",sans-serif;
+        }
+        h1{
+            margin:20px 0;
+            color:#2c6e49;
+            text-shadow: 2px 2px 4px #fff;
+            font-size:32px;
+        }
+        .info-box{
+            display:flex;
+            gap:40px;
+            font-size:18px;
+            color:#1a4d2e;
+            font-weight:bold;
+            margin-bottom:15px;
+        }
+        #gameBox{
+            border-radius:16px;
+            box-shadow: 0 8px 25px rgba(0,80,40,0.3);
+            border:4px solid #51cf66;
+            background:#f8fff8;
+        }
+        .tip{
+            margin-top:20px;
+            color:#2c6e49;
+            font-size:15px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🐍 趣味卡通贪吃蛇</h1>
+    <div class="info-box">
+        <div>得分：<span id="score">0</span></div>
+        <div>速度：<span id="speed">正常</span></div>
+    </div>
+    <canvas id="gameBox" width="420" height="420"></canvas>
+    <p class="tip">方向键控制移动 | 吃到果子长大 | 撞墙撞身结束游戏</p>
+
+    <script>
+        const canvas = document.getElementById('gameBox');
+        const ctx = canvas.getContext('2d');
+        const scoreDom = document.getElementById('score');
+        const speedDom = document.getElementById('speed');
+
+        const size = 21;
+        let snake = [{x:10,y:10}];
+        let food = {};
+        let dir = 'right';
+        let nextDir = 'right';
+        let score = 0;
+        let speed = 160;
+        let gameTimer = null;
+
+        // 绘制圆角方块 卡通风格
+        function drawRoundRect(x,y,w,h,r,color){
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(x+r, y);
+            ctx.lineTo(x+w-r, y);
+            ctx.arcTo(x+w,y,x+w,y+r,r);
+            ctx.lineTo(x+w, y+h-r);
+            ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+            ctx.lineTo(x+r, y+h);
+            ctx.arcTo(x,y+h,x,y+h-r,r);
+            ctx.lineTo(x, y+r);
+            ctx.arcTo(x,y,x+r,y,r);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // 绘制格子底色网格
+        function drawGrid(){
+            ctx.fillStyle = '#e8f8ee';
+            for(let i=0;i<20;i++){
+                for(let j=0;j<20;j++){
+                    if((i+j)%2===0){
+                        drawRoundRect(i*size+1,j*size+1,size-2,size-2,4,'#e8f8ee')
+                    }
+                }
+            }
+        }
+
+        // 生成卡通水果食物
+        function createFood(){
+            food.x = Math.floor(Math.random() * 20);
+            food.y = Math.floor(Math.random() * 20);
+            snake.forEach(item=>{
+                if(item.x === food.x && item.y === food.y) createFood();
+            })
+        }
+
+        // 渲染所有元素
+        function render(){
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            drawGrid();
+            // 画食物 粉色桃子样式
+            drawRoundRect(food.x*size+2,food.y*size+2,size-4,size-4,8,'#ff7979');
+            // 食物小叶子
+            ctx.fillStyle='#6bcf7f';
+            ctx.beginPath();
+            ctx.ellipse(food.x*size+12,food.y*size+4,4,3,0,0,Math.PI*2);
+            ctx.fill();
+
+            // 绘制蛇
+            snake.forEach((item,index)=>{
+                // 蛇头深绿 身体浅绿渐变
+                let bodyColor = index===0 ? '#27ae60' : '#58d68d';
+                drawRoundRect(item.x*size+2,item.y*size+2,size-4,size-4,7,bodyColor);
+                // 蛇眼睛
+                if(index===0){
+                    ctx.fillStyle='#fff';
+                    ctx.beginPath();
+                    ctx.arc(item.x*size+7,item.y*size+8,2,0,Math.PI*2);
+                    ctx.arc(item.x*size+14,item.y*size+8,2,0,Math.PI*2);
+                    ctx.fill();
+                }
+            })
+        }
+
+        // 蛇移动逻辑
+        function move(){
+            dir = nextDir;
+            let head = {...snake[0]};
+            switch(dir){
+                case 'up': head.y--;break;
+                case 'down': head.y++;break;
+                case 'left': head.x--;break;
+                case 'right': head.x++;break;
+            }
+            // 边界碰撞
+            if(head.x<0||head.x>=20||head.y<0||head.y>=20){
+                clearInterval(gameTimer);
+                alert(`🎮 游戏结束！\n本次得分：${score}`);
+                location.reload();
+                return;
+            }
+            // 自身碰撞
+            for(let i=0;i<snake.length;i++){
+                if(head.x===snake[i].x && head.y===snake[i].y){
+                    clearInterval(gameTimer);
+                    alert(`🎮 游戏结束！\n本次得分：${score}`);
+                    location.reload();
+                    return;
+                }
+            }
+            snake.unshift(head);
+            // 吃到食物
+            if(head.x===food.x && head.y===food.y){
+                score +=15;
+                scoreDom.innerText = score;
+                createFood();
+                // 逐渐加速
+                if(speed>80){
+                    speed -=5;
+                    clearInterval(gameTimer);
+                    gameTimer = setInterval(move,speed);
+                    speedDom.innerText = speed<120?'飞快':'较快';
+                }
+            }else{
+                snake.pop();
+            }
+            render();
+        }
+
+        // 键盘监听
+        document.addEventListener('keydown',e=>{
+            let k = e.keyCode;
+            if(k===37&&dir!=='right') nextDir='left';
+            if(k===38&&dir!=='down') nextDir='up';
+            if(k===39&&dir!=='left') nextDir='right';
+            if(k===40&&dir!=='up') nextDir='down';
+        })
+
+        // 初始化启动
+        createFood();
+        render();
+        gameTimer = setInterval(move,speed);
+    </script>
+</body>
+</html>
